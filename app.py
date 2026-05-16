@@ -2,11 +2,12 @@ import streamlit as st
 import pandas as pd
 import joblib
 
-# Set up page configurations
-st.set_page_config(page_title="Nigeria Car Price Predictor", page_icon="🚗", layout="centered")
 
-st.title("🇳🇬 Nigeria Car Price Predictor")
-st.write("Enter the car details below to estimate its market price.")
+# Set up page configurations
+st.set_page_config(page_title="DriveValue-NG", page_icon="🚗", layout="centered")
+
+st.title("🚗 DriveValue-NG")
+st.write("Enter the car details below to estimate its market value in Nigeria.")
 
 # 1. Load your master model file
 @st.cache_resource
