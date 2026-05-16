@@ -2,14 +2,13 @@ import streamlit as st
 import pandas as pd
 import joblib
 
-
 # Set up page configurations
 st.set_page_config(page_title="DriveValue-NG", page_icon="🚗", layout="centered")
 
 st.title("🚗 DriveValue-NG")
 st.write("Enter the car details below to estimate its market value in Nigeria.")
 
-# 1. Load your master model file
+# 1. Load your master model file safely
 @st.cache_resource
 def load_model():
     return joblib.load('drivevalue_master_model.pkl')
@@ -20,7 +19,7 @@ except Exception as e:
     st.error(f"Error loading model file: {e}")
     st.stop()
 
-# 2. Setup the text-to-number category mappings
+# 2. Setup the text-to-number category mappings 
 brand_mapping = {"Toyota": 0, "Honda": 1, "Mercedes-Benz": 2, "Lexus": 3, "Hyundai": 4, "Kia": 5}
 model_mapping = {"Camry": 0, "Corolla": 1, "Accord": 2, "Civic": 3, "C300": 4, "E350": 5, "ES350": 6, "Elantra": 7, "Rio": 8}
 fuel_mapping = {"Petrol": 0, "Diesel": 1, "Hybrid": 2}
@@ -36,7 +35,8 @@ with st.form("prediction_form"):
     with col1:
         brand_selected = st.selectbox("Car Brand", list(brand_mapping.keys()))
         model_selected = st.selectbox("Car Model", list(model_mapping.keys()))
-        mileage = st.number_input("Mileage (in km)", min_value=0, value=50000, step=1000)
+        # FIXED: Variable name changed to mileage_km to match the model feature name exactly
+        mileage_km = st.number_input("Mileage (in km)", min_value=0, value=50000, step=1000)
         car_age = st.number_input("Age of Car (in Years)", min_value=0, max_value=50, value=5, step=1)
         
     with col2:
@@ -55,11 +55,11 @@ if submit_button:
     encoded_transmission = transmission_mapping[transmission_selected]
     encoded_city = city_mapping[city_selected]
     
-    # Structure data to match the model's exact features:
+    # FIXED: The column key structure now perfectly matches ['brand', 'model', 'mileage_km', 'car_age', 'fuel_type', 'transmission', 'city']
     input_features = pd.DataFrame([{
         'brand': encoded_brand,
         'model': encoded_model,
-        'mileage_km': float(mileage),
+        'mileage_km': float(mileage_km),
         'car_age': float(car_age),
         'fuel_type': encoded_fuel,
         'transmission': encoded_transmission,
@@ -70,7 +70,7 @@ if submit_button:
         # Generate model prediction
         predicted_price = model.predict(input_features)[0]
         
-        # Display the result formatted nicely in Naira
+        # Display the result formatted nicely in Nigerian Naira
         st.success("### Prediction Success!")
         st.metric(label="Predicted Valuation", value=f"₦ {predicted_price:,.2f}")
         
