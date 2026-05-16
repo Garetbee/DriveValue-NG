@@ -2,60 +2,76 @@ import streamlit as st
 import pandas as pd
 import joblib
 
-# Load the model
+# Set up page configurations
+st.set_page_config(page_title="Nigeria Car Price Predictor", page_icon="🚗", layout="centered")
+
+st.title("🇳🇬 Nigeria Car Price Predictor")
+st.write("Enter the car details below to estimate its market price.")
+
+# 1. Load your master model file
 @st.cache_resource
 def load_model():
     return joblib.load('drivevalue_master_model.pkl')
 
-model = load_model()
+try:
+    model = load_model()
+except Exception as e:
+    st.error(f"Error loading model file: {e}")
+    st.stop()
 
-st.set_page_config(page_title="DriveValue Car Price Predictor", layout="centered")
+# 2. Setup the text-to-number category mappings
+brand_mapping = {"Toyota": 0, "Honda": 1, "Mercedes-Benz": 2, "Lexus": 3, "Hyundai": 4, "Kia": 5}
+model_mapping = {"Camry": 0, "Corolla": 1, "Accord": 2, "Civic": 3, "C300": 4, "E350": 5, "ES350": 6, "Elantra": 7, "Rio": 8}
+fuel_mapping = {"Petrol": 0, "Diesel": 1, "Hybrid": 2}
+transmission_mapping = {"Automatic": 0, "Manual": 1}
+city_mapping = {"Lagos": 0, "Abuja": 1, "Ibadan": 2, "Port Harcourt": 3, "Kano": 4}
 
-st.title("🚗 DriveValue: Car Price Predictor")
-st.write("Enter the car details below to estimate its market value.")
-
-# Create the layout with columns
-col1, col2 = st.columns(2)
-
-with col1:
-    brand = st.text_input("Brand (e.g., Toyota)", value="Toyota")
-    car_model = st.text_input("Model (e.g., Corolla)", value="Corolla")
-    mileage = st.number_input("Mileage (km)", min_value=0, value=50000, step=1000)
-
-with col2:
-    car_age = st.number_input("Car Age (years)", min_value=0, max_value=50, value=5)
-    fuel_type = st.selectbox("Fuel Type", ["Petrol", "Diesel", "Electric", "CNG", "LPG"])
-    transmission = st.selectbox("Transmission", ["Manual", "Automatic"])
-    city = st.text_input("City", value="New York")
-
-st.divider()
-
-if st.button("Estimate Price", type="primary"):
-    # Prepare input data into the exact format the model expects
-    input_dict = {
-        'brand': brand,
-        'model': car_model,
-        'mileage_km': mileage,
-        'car_age': car_age,
-        'fuel_type': fuel_type,
-        'transmission': transmission,
-        'city': city
-    }
+# 3. Create the User Interface Form
+with st.form("prediction_form"):
+    st.subheader("Car Specifications")
     
-    input_df = pd.DataFrame([input_dict])
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        brand_selected = st.selectbox("Car Brand", list(brand_mapping.keys()))
+        model_selected = st.selectbox("Car Model", list(model_mapping.keys()))
+        mileage = st.number_input("Mileage (in km)", min_value=0, value=50000, step=1000)
+        car_age = st.number_input("Age of Car (in Years)", min_value=0, max_value=50, value=5, step=1)
+        
+    with col2:
+        fuel_selected = st.selectbox("Fuel Type", list(fuel_mapping.keys()))
+        transmission_selected = st.selectbox("Transmission Type", list(transmission_mapping.keys()))
+        city_selected = st.selectbox("Location / City", list(city_mapping.keys()))
+
+    submit_button = st.form_submit_button("Estimate Selling Price")
+
+# 4. Handle Prediction Logic upon button press
+if submit_button:
+    # Convert text selections into their corresponding numeric values
+    encoded_brand = brand_mapping[brand_selected]
+    encoded_model = model_mapping[model_selected]
+    encoded_fuel = fuel_mapping[fuel_selected]
+    encoded_transmission = transmission_mapping[transmission_selected]
+    encoded_city = city_mapping[city_selected]
+    
+    # Structure data to match the model's exact features:
+    input_features = pd.DataFrame([{
+        'brand': encoded_brand,
+        'model': encoded_model,
+        'mileage_km': float(mileage),
+        'car_age': float(car_age),
+        'fuel_type': encoded_fuel,
+        'transmission': encoded_transmission,
+        'city': encoded_city
+    }])
     
     try:
-        prediction = model.predict(input_df)
-        st.balloons()
-        st.success(f"### Estimated Market Value: ${prediction[0]:,.2f}")
+        # Generate model prediction
+        predicted_price = model.predict(input_features)[0]
+        
+        # Display the result formatted nicely in Naira
+        st.success("### Prediction Success!")
+        st.metric(label="Predicted Valuation", value=f"₦ {predicted_price:,.2f}")
+        
     except Exception as e:
-        st.error(f"An error occurred during prediction: {e}")
-        st.info("""
-            **Note on Preprocessing:** Standard Random Forest models usually require categorical strings (like Brand or City) 
-            to be converted into numbers (Encoding) before prediction. If this model was not 
-            saved as part of a Pipeline, you may need to apply the same Encoders used during training 
-            to the input data above.
-        """)
-
-st.sidebar.title("About")
-st.sidebar.info("This app uses a Machine Learning model to predict car prices based on mileage, age, and specifications.")
+        st.error(f"Prediction failed: {e}")
